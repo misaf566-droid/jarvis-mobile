@@ -17,6 +17,8 @@ interface NeuralState {
   status: Status;
   voices: NeuralVoice[];
   installed: string[]; // voice ids whose files are cached
+  chosen: string | null; // the voice picked on this phone
+  downloadingId: string | null;
   progress: number; // 0..1 while downloading
   error: string | null;
 }
@@ -35,9 +37,29 @@ export const useNeural = create<NeuralState>(() => ({
   status: neuralSupported() ? "checking" : "unsupported",
   voices: [],
   installed: [],
+  chosen: readChosen(),
+  downloadingId: null,
   progress: 0,
   error: null,
 }));
+
+function readChosen(): string | null {
+  try {
+    return localStorage.getItem("jarvis-neural-voice");
+  } catch {
+    return null;
+  }
+}
+
+/** Pick which downloaded voice speaks (kept on this phone, like the model itself). */
+export function chooseNeural(id: string) {
+  try {
+    localStorage.setItem("jarvis-neural-voice", id);
+  } catch {
+    /* private mode */
+  }
+  useNeural.setState({ chosen: id });
+}
 
 let worker: Worker | null = null;
 let seq = 0;
@@ -99,16 +121,18 @@ export async function refreshNeural(): Promise<void> {
   }
 }
 
-/** The voice that suits the chosen style: male for the butler, female otherwise. */
+/** The voice picked on this phone, else the one that suits the style (male for the butler). */
 export function neuralVoiceFor(style: string, onlyInstalled = true): NeuralVoice | null {
-  const { voices, installed } = useNeural.getState();
+  const { voices, installed, chosen } = useNeural.getState();
   const pool = onlyInstalled ? voices.filter((v) => installed.includes(v.id)) : voices;
+  const picked = pool.find((v) => v.id === chosen);
+  if (picked) return picked;
   const want = style === "butler" ? "male" : "female";
   return pool.find((v) => v.gender === want) ?? pool[0] ?? null;
 }
 
 export function neuralReady(style: string): boolean {
-  return useNeural.getState().status === "ready" && neuralVoiceFor(style) !== null;
+  return neuralVoiceFor(style) !== null;
 }
 
 function load(v: NeuralVoice): Promise<void> {
@@ -121,14 +145,16 @@ function load(v: NeuralVoice): Promise<void> {
 
 /** Download a voice (user-initiated) and get it ready to speak. */
 export async function installNeural(v: NeuralVoice): Promise<void> {
-  useNeural.setState({ status: "downloading", progress: 0, error: null });
+  const wasReady = useNeural.getState().installed.length > 0;
+  useNeural.setState({ status: "downloading", downloadingId: v.id, progress: 0, error: null });
   try {
     await navigator.storage?.persist?.().catch(() => false);
     await load(v);
     const installed = [...new Set([...useNeural.getState().installed, v.id])];
-    useNeural.setState({ status: "ready", installed, progress: 1 });
+    chooseNeural(v.id);
+    useNeural.setState({ status: "ready", installed, progress: 1, downloadingId: null });
   } catch (e) {
-    useNeural.setState({ status: "error", error: e instanceof Error ? e.message : String(e) });
+    useNeural.setState({ status: wasReady ? "ready" : "error", downloadingId: null, error: e instanceof Error ? e.message : String(e) });
     throw e;
   }
 }
@@ -137,7 +163,7 @@ export async function removeNeural(): Promise<void> {
   worker?.terminate();
   worker = null;
   await caches.delete(CACHE);
-  useNeural.setState({ installed: [], status: "absent", progress: 0 });
+  useNeural.setState({ installed: [], status: "absent", progress: 0, error: null });
 }
 
 /** Warm the model up in the background so the first reply is not delayed. */

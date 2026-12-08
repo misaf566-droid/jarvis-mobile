@@ -29,12 +29,16 @@ const VOICES = [
     tarball: "https://github.com/rhasspy/piper/releases/download/v0.0.2/voice-ru-irinia-medium.tar.gz",
     inner: "ru-irinia-medium.onnx",
   },
-  {
-    id: "ruslan",
-    label: "Руслан",
+  ...[
+    ["ruslan", "Руслан"],
+    ["dmitri", "Дмитрий"],
+    ["denis", "Денис"],
+  ].map(([id, label]) => ({
+    id,
+    label,
     gender: "male",
-    onnx: "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/ru/ru_RU/ruslan/medium/ru_RU-ruslan-medium.onnx",
-  },
+    onnx: `https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/${id}/medium/ru_RU-${id}-medium.onnx`,
+  })),
 ];
 
 async function download(url, dest) {
