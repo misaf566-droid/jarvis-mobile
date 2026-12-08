@@ -15,6 +15,7 @@ import { ProjectDetailPage, ProjectsPage, TasksPage } from "./pages/Work";
 import { useAssistant } from "./state/assistant";
 import { useSession } from "./state/session";
 import { voice } from "./voice/engine";
+import { prewarmNeural, refreshNeural } from "./voice/neural";
 
 function useVoiceConfig() {
   const profile = useSession((s) => s.profile);
@@ -34,6 +35,12 @@ function useVoiceConfig() {
       style: profile.voice.style,
     });
   }, [profile, caps]);
+  const style = profile?.voice.style;
+  useEffect(() => {
+    if (!style) return;
+    // Find out whether the on-device voice is already on the phone and warm it up.
+    void refreshNeural().then(() => prewarmNeural(style));
+  }, [style]);
 }
 
 function useOnline() {

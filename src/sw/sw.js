@@ -35,7 +35,9 @@ self.addEventListener("fetch", (event) => {
     );
     return;
   }
-  if (url.pathname.startsWith("/assets/") || url.pathname.startsWith("/icons/")) {
+  // The voice runtime (not the big models, which the voice worker caches itself).
+  const voiceRuntime = url.pathname.startsWith("/tts/") && /\.(wasm|js)$/.test(url.pathname);
+  if (url.pathname.startsWith("/assets/") || url.pathname.startsWith("/icons/") || voiceRuntime) {
     event.respondWith(
       caches.match(req).then(
         (hit) =>

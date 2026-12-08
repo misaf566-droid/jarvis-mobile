@@ -40,7 +40,7 @@ export const profileSchema = z.object({
   }),
   voice: z.object({
     style: z.enum(["velvet", "butler", "neutral"]),
-    tts: z.enum(["auto", "server", "browser", "off"]),
+    tts: z.enum(["auto", "server", "neural", "browser", "off"]),
     stt: z.enum(["auto", "server", "browser"]),
     serverVoice: z.string().max(80).nullable(),
     browserVoice: z.string().max(200).nullable(),

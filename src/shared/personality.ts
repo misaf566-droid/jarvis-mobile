@@ -87,7 +87,7 @@ export function defaultProfile(timezone = "UTC"): Profile {
       serverVoice: null,
       browserVoice: null,
       rate: 1,
-      pitch: 0.9,
+      pitch: 1,
       autoSpeak: true,
       continuous: true,
     },

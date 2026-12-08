@@ -15,6 +15,7 @@ import { haptic } from "../lib/platform";
 import { useAssistant } from "../state/assistant";
 import { useSession } from "../state/session";
 import { voice } from "../voice/engine";
+import { useNeural } from "../voice/neural";
 
 interface HomeData {
   overview: DailyOverview;
@@ -37,6 +38,8 @@ const QUICK = ["Что у меня сегодня по работе?", "Сост
 export function HomePage() {
   const profile = useSession((s) => s.profile!);
   const caps = useSession((s) => s.capabilities!);
+  const neuralStatus = useNeural((n) => n.status);
+  const neuralCount = useNeural((n) => n.voices.length);
   const state = useAssistant((s) => s.state);
   const transcript = useAssistant((s) => s.transcript);
   const draft = useAssistant((s) => s.draft);
@@ -81,6 +84,12 @@ export function HomePage() {
       {!caps.ai.available && (
         <Link to="/settings/assistant" className="mb-1 inline-flex items-center gap-1.5 self-center rounded-full border border-amber-300/20 bg-amber-400/[0.07] px-3 py-1 text-[11.5px] text-amber-200">
           <Sparkles size={12} /> Базовый режим — ИИ-модель не подключена
+        </Link>
+      )}
+
+      {!caps.tts.available && neuralStatus === "absent" && neuralCount > 0 && profile.voice.tts !== "off" && (
+        <Link to="/settings/voice" className="mb-1 mt-1 inline-flex items-center gap-1.5 self-center rounded-full border border-accent/30 bg-accent-soft px-3 py-1 text-[11.5px] text-accent" data-testid="neural-hint">
+          <Sparkles size={12} /> Включить живой голос — бесплатно
         </Link>
       )}
 

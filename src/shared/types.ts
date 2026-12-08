@@ -58,7 +58,7 @@ export interface VoiceSettings {
   /** Character of the voice: picks the default voice and the delivery style. */
   style: VoiceStyle;
   /** Where speech output comes from. */
-  tts: "auto" | "server" | "browser" | "off";
+  tts: "auto" | "server" | "neural" | "browser" | "off";
   /** Where speech recognition comes from. */
   stt: "auto" | "server" | "browser";
   serverVoice: string | null;

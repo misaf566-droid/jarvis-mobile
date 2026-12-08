@@ -97,3 +97,15 @@ test("PWA: manifest and service worker are served", async ({ request }) => {
   expect(await sw.text()).toContain("PRECACHE");
   expect((await request.get("/offline.html")).ok()).toBeTruthy();
 });
+
+test("voice: on-device neural voice downloads and becomes active", async ({ page }) => {
+  test.setTimeout(180_000);
+  await skipOnboarding(page);
+  await expect(page.getByTestId("neural-hint")).toBeVisible();
+  await page.getByTestId("neural-hint").click();
+  await expect(page.getByTestId("neural-card")).toBeVisible();
+  await page.getByRole("button", { name: "Скачать голос" }).click();
+  await expect(page.getByTestId("neural-card")).toContainText("Установлен", { timeout: 150_000 });
+  await expect(page.getByTestId("tts-now")).toContainText("нейроголос");
+  await noHorizontalScroll(page);
+});

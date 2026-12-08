@@ -6,12 +6,13 @@
 // There is no background or wake-word listening: browsers do not allow it for
 // web apps once the screen is locked or the app is in the background.
 import { ApiError, postBinary } from "../lib/api";
+import { neuralReady, synthNeural } from "./neural";
 import { SentenceChunker } from "./text";
 
 export interface VoiceConfig {
   lang: string; // BCP-47, e.g. ru-RU
   stt: "auto" | "server" | "browser";
-  tts: "auto" | "server" | "browser" | "off";
+  tts: "auto" | "server" | "neural" | "browser" | "off";
   serverSttAvailable: boolean;
   serverTtsAvailable: boolean;
   serverVoice: string | null;
@@ -135,14 +136,16 @@ export class VoiceEngine {
     return server ? "server" : browser ? "browser" : null;
   }
 
-  ttsBackend(): "server" | "browser" | null {
-    const { tts, serverTtsAvailable } = this.cfg;
+  ttsBackend(): "server" | "neural" | "browser" | null {
+    const { tts, serverTtsAvailable, style } = this.cfg;
     if (tts === "off") return null;
     const server = serverTtsAvailable && !this.serverTtsBroken;
+    const neural = neuralReady(style);
     const browser = browserTtsSupported();
-    if (tts === "server") return server ? "server" : browser ? "browser" : null;
-    if (tts === "browser") return browser ? "browser" : server ? "server" : null;
-    return server ? "server" : browser ? "browser" : null;
+    if (tts === "server") return server ? "server" : neural ? "neural" : browser ? "browser" : null;
+    if (tts === "neural") return neural ? "neural" : browser ? "browser" : server ? "server" : null;
+    if (tts === "browser") return browser ? "browser" : neural ? "neural" : server ? "server" : null;
+    return server ? "server" : neural ? "neural" : browser ? "browser" : null;
   }
 
   canListen() {
@@ -439,6 +442,14 @@ export class VoiceEngine {
         const ac = new AbortController();
         controllers.add(ac);
         p = (async () => {
+          if (engine.ttsBackend() === "neural") {
+            try {
+              const blob = await synthNeural(text, engine.cfg.style, engine.cfg.rate);
+              return cancelled ? null : URL.createObjectURL(blob);
+            } catch {
+              return null;
+            }
+          }
           try {
             const res = await fetch("/api/voice/tts", {
               method: "POST",
@@ -492,7 +503,7 @@ export class VoiceEngine {
       new Promise<void>((resolve) => {
         const u = new SpeechSynthesisUtterance(text);
         u.lang = this.cfg.lang;
-        u.rate = this.cfg.rate * (this.cfg.style === "velvet" ? 0.94 : 1);
+        u.rate = this.cfg.rate;
         u.pitch = this.cfg.pitch;
         const v = pickBrowserVoice(this.cfg);
         if (v) u.voice = v;
@@ -529,7 +540,7 @@ export class VoiceEngine {
           onStart?.();
         }
         const mode = engine.ttsBackend();
-        if (mode === "server") {
+        if (mode === "server" || mode === "neural") {
           // Prefetch the following chunk while this one plays.
           if (queue[0]) void fetchAudio(queue[0]);
           const url = await fetchAudio(next);
