@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#050807" />
+<title>JARVIS — нет сети</title>
+<style>
+  html,body{height:100%;margin:0;background:#030504;color:#e3ebe8;font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
+  main{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}
+  .orb{width:110px;height:110px;border-radius:50%;background:radial-gradient(circle at 38% 34%,#d9fff0,#34f5b4 22%,#0a6b48 62%,#021510);box-shadow:0 0 60px -6px #10d68c;opacity:.6}
+  h1{font-size:20px;margin:28px 0 8px}
+  p{color:#8a9a95;font-size:15px;max-width:300px;line-height:1.5}
+  button{margin-top:18px;background:#10d68c;color:#030504;border:0;border-radius:16px;padding:12px 22px;font-size:15px;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <div class="orb"></div>
+  <h1>Нет подключения</h1>
+  <p>Ассистенту нужен интернет: ответы, задачи и память хранятся на сервере. Проверьте соединение и попробуйте снова.</p>
+  <button onclick="location.reload()">Повторить</button>
+</main>
+</body>
+</html>

@@ -1,0 +1,20 @@
+# One-tap deploy on Render (free plan): Dashboard → New → Blueprint → this repo.
+# Render asks for the values marked "sync: false" during setup.
+services:
+  - type: web
+    name: jarvis
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATA_DIR
+        value: /tmp/jarvis-data
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: TRUST_PROXY
+        value: "true"

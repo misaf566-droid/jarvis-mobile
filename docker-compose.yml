@@ -1,0 +1,19 @@
+# Minimal production setup: app + automatic HTTPS via Caddy.
+# 1) cp .env.example .env and fill it in   2) set your domain below   3) docker compose up -d
+services:
+  jarvis:
+    build: .
+    env_file: .env
+    volumes:
+      - jarvis-data:/data
+    restart: unless-stopped
+  caddy:
+    image: caddy:2
+    ports: ["80:80", "443:443"]
+    command: caddy reverse-proxy --from jarvis.example.com --to jarvis:8787
+    volumes:
+      - caddy-data:/data
+    restart: unless-stopped
+volumes:
+  jarvis-data:
+  caddy-data:
