@@ -1,5 +1,5 @@
 # One-tap deploy on Render (free plan): Dashboard → New → Blueprint → this repo.
-# Render asks for the values marked "sync: false" during setup.
+# Optional later (Dashboard → Environment): GEMINI_API_KEY, DATABASE_URL.
 services:
   - type: web
     name: jarvis
@@ -12,9 +12,5 @@ services:
         value: production
       - key: DATA_DIR
         value: /tmp/jarvis-data
-      - key: GEMINI_API_KEY
-        sync: false
-      - key: DATABASE_URL
-        sync: false
       - key: TRUST_PROXY
         value: "true"
