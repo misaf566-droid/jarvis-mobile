@@ -226,7 +226,9 @@ export class VoiceEngine {
     return new Promise((resolve, reject) => {
       const rec = new Ctor();
       rec.lang = this.cfg.lang;
-      rec.continuous = false;
+      // Continuous mode + our own pause detection: in non-continuous mode iOS
+      // stops at the first short pause and cuts the phrase in half.
+      rec.continuous = true;
       rec.interimResults = true;
       rec.maxAlternatives = 1;
       let finalText = "";
@@ -246,15 +248,39 @@ export class VoiceEngine {
         heard = true;
         opts.onSpeechStart?.();
       };
+      let pause = 0;
+      const PAUSE_MS = 1700;
+      const cap = window.setTimeout(() => {
+        try {
+          rec.stop();
+        } catch {
+          /* already stopped */
+        }
+      }, 45_000);
       rec.onresult = (e) => {
         heard = true;
-        interim = "";
-        for (let i = e.resultIndex; i < e.results.length; i++) {
+        // Rebuild from all results every time: Safari repeats earlier results
+        // with resultIndex 0, and appending them duplicated words.
+        let fin = "";
+        let mid = "";
+        for (let i = 0; i < e.results.length; i++) {
           const r = e.results[i];
-          if (r.isFinal) finalText += r[0].transcript;
-          else interim += r[0].transcript;
+          const t = r[0]?.transcript ?? "";
+          if (r.isFinal) fin += (fin && !fin.endsWith(" ") && !t.startsWith(" ") ? " " : "") + t;
+          else mid += (mid && !t.startsWith(" ") ? " " : "") + t;
         }
-        opts.onPartial?.((finalText + interim).trim());
+        finalText = fin;
+        interim = mid;
+        opts.onPartial?.(`${finalText} ${interim}`.replace(/\s+/g, " ").trim());
+        // The person paused long enough: the phrase is complete.
+        window.clearTimeout(pause);
+        pause = window.setTimeout(() => {
+          try {
+            rec.stop();
+          } catch {
+            /* already stopped */
+          }
+        }, PAUSE_MS);
       };
       rec.onerror = (e) => {
         if (e.error === "no-speech" || e.error === "aborted") return;
@@ -265,11 +291,13 @@ export class VoiceEngine {
       };
       rec.onend = () => {
         window.clearTimeout(noSpeech);
+        window.clearTimeout(pause);
+        window.clearTimeout(cap);
         window.clearInterval(levelTimer);
         this.level = 0;
         this.stopListen = null;
         if (errored) return reject(errored);
-        resolve(cancelled ? "" : (finalText || interim).trim());
+        resolve(cancelled ? "" : `${finalText} ${interim}`.replace(/\s+/g, " ").trim());
       };
       this.stopListen = (cancel) => {
         cancelled = cancel;

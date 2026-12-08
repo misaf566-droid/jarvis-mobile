@@ -109,3 +109,48 @@ test("voice: on-device neural voice downloads and becomes active", async ({ page
   await expect(page.getByTestId("tts-now")).toContainText("нейроголос");
   await noHorizontalScroll(page);
 });
+
+test("voice: Safari-style speech results are not cut at a pause or duplicated", async ({ page }) => {
+  // Safari re-sends earlier results with resultIndex 0 and pauses mid-phrase.
+  await page.addInitScript(() => {
+    type R = { 0: { transcript: string }; length: number; isFinal: boolean };
+    const res = (t: string, isFinal: boolean): R => ({ 0: { transcript: t }, length: 1, isFinal });
+    class FakeRec {
+      lang = "";
+      continuous = false;
+      interimResults = false;
+      maxAlternatives = 1;
+      onresult: ((e: unknown) => void) | null = null;
+      onerror: ((e: unknown) => void) | null = null;
+      onend: (() => void) | null = null;
+      onspeechstart: (() => void) | null = null;
+      private ended = false;
+      start() {
+        const steps: R[][] = [
+          [res("привет", false)],
+          [res("привет", true)],
+          [res("привет", true), res(" как", false)],
+          [res("привет", true), res(" как дела", true)],
+        ];
+        // A 900 ms pause between words must not end the phrase.
+        steps.forEach((r, i) => setTimeout(() => !this.ended && this.onresult?.({ resultIndex: 0, results: r }), 200 + i * 450 + (i >= 2 ? 900 : 0)));
+      }
+      stop() {
+        if (this.ended) return;
+        this.ended = true;
+        setTimeout(() => this.onend?.(), 20);
+      }
+      abort() {
+        this.stop();
+      }
+    }
+    (window as unknown as { webkitSpeechRecognition: unknown }).webkitSpeechRecognition = FakeRec;
+    delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition;
+  });
+  await skipOnboarding(page);
+  const sent = page.waitForRequest((r) => r.url().endsWith("/api/chat") && r.method() === "POST", { timeout: 15_000 });
+  await page.getByTestId("mic-button").click();
+  const body = JSON.parse((await sent).postData() ?? "{}");
+  expect(JSON.stringify(body)).toContain("привет как дела");
+  expect(JSON.stringify(body)).not.toContain("привет привет");
+});
